@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Özel Uygulamam 💕</title>
+<meta name="theme-color" content="#ff69b4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Özel Uygulamam">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Segoe UI', Tahoma, sans-serif; overflow-x: hidden; background: #1a1a2e; color: #fff; min-height: 100vh; -webkit-user-select: none; }
+
+/* WELCOME SCREEN */
+#welcomeScreen {
+  position: fixed; inset: 0; background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  display: flex; align-items: center; justify-content: center; z-index: 1000;
+  transition: opacity 0.8s, transform 0.8s;
+}
+#welcomeScreen.hidden { opacity: 0; transform: scale(1.1); pointer-events: none; }
+.hearts-container { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.heart-float {
+  position: absolute; bottom: -50px; font-size: 24px; animation: floatUp linear infinite;
+  opacity: 0.7; user-select: none;
+}
+@keyframes floatUp {
+  0% { transform: translateY(0) rotate(0deg) scale(1); opacity: 0; }
+  10% { opacity: 0.8; }
+  90% { opacity: 0.8; }
+  100% { transform: translateY(-110vh) rotate(720deg) scale(0.5); opacity: 0; }
+}
+.welcome-content { text-align: center; z-index: 10; padding: 20px; }
+.welcome-content h1 { font-size: 3.5rem; margin-bottom: 10px; text-shadow: 0 0 30px rgba(255,105,180,0.5); }
+.welcome-content h1 .heart-pulse { display: inline-block; animation: pulse 1.5s infinite; }
+@keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.3); } }
+.welcome-content .names { font-size: 1.5rem; color: #ff69b4; margin-bottom: 10px; font-weight: 300; }
+.welcome-content .subtitle { font-size: 1.2rem; color: #e0aaff; margin-bottom: 30px; letter-spacing: 2px; }
+.btn-start {
+  padding: 16px 50px; font-size: 1.2rem; border: none; border-radius: 50px;
+  background: linear-gradient(45deg, #ff69b4, #ff1493); color: #fff; cursor: pointer;
+  transition: all 0.3s; font-weight: 600; letter-spacing: 1px; box-shadow: 0 5px 25px rgba(255,105,180,0.4);
+}
+.btn-start:hover { transform: translateY(-3px); box-shadow: 0 8px 35px rgba(255,105,180,0.6); }
+
+/* AUTH SCREEN */
+#authScreen {
+  display: none; min-height: 100vh; background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  align-items: center; justify-content: center; padding: 20px;
+}
+#authScreen.active { display: flex; }
+.auth-card {
+  background: rgba(255,255,255,0.05); backdrop-filter: blur(10px); border-radius: 24px;
+  padding: 40px; width: 100%; max-width: 400px; border: 1px solid rgba(255,255,255,0.1);
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+}
+.auth-card h2 { text-align: center; font-size: 2rem; margin-bottom: 5px; color: #ff69b4; }
+.auth-card .auth-heart { text-align: center; font-size: 2rem; margin-bottom: 10px; }
+.auth-card .auth-couple { text-align: center; color: #e0aaff; margin-bottom: 20px; font-size: 1rem; }
+.auth-tabs { display: flex; margin-bottom: 25px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); }
+.auth-tab { flex: 1; padding: 12px; text-align: center; cursor: pointer; font-weight: 600;
+  transition: all 0.3s; background: rgba(255,255,255,0.05); color: #888; border: none; font-size: 1rem; }
+.auth-tab.active { background: #ff69b4; color: #fff; }
+.form-group { margin-bottom: 20px; }
+.form-group label { display: block; margin-bottom: 6px; font-size: 0.9rem; color: #ccc; }
+.form-group input, .form-group select {
+  width: 100%; padding: 14px 16px; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;
+  background: rgba(255,255,255,0.05); color: #fff; font-size: 1rem; transition: all 0.3s; outline: none;
+}
+.form-group input:focus { border-color: #ff69b4; box-shadow: 0 0 15px rgba(255,105,180,0.2); }
+.form-group input::placeholder { color: #666; }
+.btn-auth {
+  width: 100%; padding: 15px; border: none; border-radius: 12px; font-size: 1.1rem; font-weight: 600;
+  background: linear-gradient(45deg, #ff69b4, #ff1493); color: #fff; cursor: pointer;
+  transition: all 0.3s; margin-top: 5px;
+}
+.btn-auth:hover { transform: translateY(-2px); box-shadow: 0 5px 25px rgba(255,105,180,0.4); }
+.auth-error { color: #ff6b6b; font-size: 0.85rem; margin-bottom: 10px; display: none; text-align: center; }
+.server-input { margin-bottom: 20px; }
+.server-input label { display: block; margin-bottom: 6px; font-size: 0.85rem; color: #aaa; }
+.server-input input { width: 100%; padding: 10px 14px; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; background: rgba(255,255,255,0.05); color: #fff; font-size: 0.9rem; outline: none; }
+.server-input input:focus { border-color: #ff69b4; }
+
+/* MAIN APP */
+#mainApp { display: none; flex-direction: column; min-height: 100vh; }
+#mainApp.active { display: flex; }
+
+/* TOP BAR */
+.top-bar {
+  background: linear-gradient(135deg, #ff69b4, #ff1493); padding: 15px 20px;
+  display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100;
+}
+.top-bar .tb-title { font-size: 1.1rem; font-weight: 600; }
+.top-bar .tb-title span { opacity: 0.8; font-size: 0.85rem; font-weight: 400; }
+.top-bar .tb-online { font-size: 0.75rem; color: rgba(255,255,255,0.7); }
+
+/* PAGE CONTAINER */
+.page { display: none; flex: 1; overflow-y: auto; padding-bottom: 70px; }
+.page.active { display: block; }
+
+/* PROFILE PAGE */
+.profile-header {
+  background: linear-gradient(135deg, #ff69b4 0%, #ff1493 50%, #c71585 100%);
+  padding: 30px 20px 60px; text-align: center; position: relative; overflow: hidden;
+}
+.profile-avatar {
+  width: 100px; height: 100px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.3);
+  margin: 0 auto 12px; overflow: hidden; position: relative; cursor: pointer; background: rgba(255,255,255,0.1);
+  display: flex; align-items: center; justify-content: center; font-size: 2.5rem;
+}
+.profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.profile-avatar .avatar-overlay {
+  position: absolute; inset: 0; background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center;
+  opacity: 0; transition: opacity 0.3s; border-radius: 50%; font-size: 0.75rem; font-weight: 600;
+}
+.profile-avatar:hover .avatar-overlay { opacity: 1; }
+#avatarInput, #photoInput { display: none; }
+.profile-name { font-size: 1.6rem; font-weight: 700; position: relative; z-index: 1; }
+.profile-username { color: rgba(255,255,255,0.7); font-size: 0.9rem; position: relative; z-index: 1; }
+
+.level-section { padding: 0 16px; margin-top: -40px; position: relative; z-index: 2; }
+.level-card {
+  background: rgba(255,255,255,0.05); backdrop-filter: blur(10px); border-radius: 18px;
+  padding: 20px; border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+}
+.level-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.level-number { font-size: 2.5rem; font-weight: 800; background: linear-gradient(45deg, #ff69b4, #ffd700);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; line-height: 1; }
+.level-title { font-size: 0.9rem; color: #e0aaff; font-weight: 500; }
+.level-progress-container { margin: 12px 0; }
+.level-progress-bg { width: 100%; height: 10px; background: rgba(255,255,255,0.1); border-radius: 10px; overflow: hidden; }
+.level-progress-fill { height: 100%; border-radius: 10px; background: linear-gradient(90deg, #ff69b4, #ffd700); transition: width 0.8s ease; width: 0%; }
+.level-xp-text { display: flex; justify-content: space-between; font-size: 0.8rem; color: #aaa; margin-top: 4px; }
+.stats-row { display: flex; gap: 8px; margin-top: 15px; }
+.stat-box { flex: 1; text-align: center; padding: 12px 8px; border-radius: 12px; background: rgba(255,255,255,0.03); }
+.stat-number { font-size: 1.3rem; font-weight: 700; color: #ff69b4; }
+.stat-label { font-size: 0.7rem; color: #999; margin-top: 2px; }
+
+.content-section { padding: 16px; }
+.section-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 12px; color: #e0aaff; display: flex; align-items: center; gap: 8px; }
+
+.btn-upload {
+  width: 100%; padding: 16px; border: 2px dashed rgba(255,105,180,0.3); border-radius: 14px;
+  background: rgba(255,105,180,0.05); color: #ff69b4; font-size: 1rem; font-weight: 600;
+  cursor: pointer; transition: all 0.3s; margin-bottom: 16px;
+}
+.btn-upload:hover { background: rgba(255,105,180,0.1); border-color: #ff69b4; }
+
+.badges-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 10px; margin-bottom: 20px;
+}
+.badge-item { text-align: center; padding: 10px 4px; border-radius: 12px; background: rgba(255,255,255,0.03); transition: all 0.3s; }
+.badge-item.earned { background: linear-gradient(135deg, rgba(255,105,180,0.15), rgba(255,215,0,0.1)); border: 1px solid rgba(255,215,0,0.2); }
+.badge-item.locked { opacity: 0.3; filter: grayscale(1); }
+.badge-item .badge-icon { font-size: 1.7rem; display: block; margin-bottom: 3px; }
+.badge-item .badge-label { font-size: 0.6rem; color: #aaa; }
+.badge-item.earned .badge-label { color: #ffd700; }
+.badge-new { position: absolute; top: -4px; right: -4px; background: #ff1493; color: #fff; font-size: 0.55rem; padding: 2px 5px; border-radius: 8px; font-weight: 700; display: none; }
+
+.gallery-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.gallery-item {
+  aspect-ratio: 1; border-radius: 8px; overflow: hidden; position: relative; background: rgba(255,255,255,0.03);
+}
+.gallery-item img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.3s; }
+.gallery-item:hover img { transform: scale(1.05); }
+.gallery-empty { text-align: center; padding: 30px; color: #666; grid-column: 1 / -1; }
+.gallery-empty .empty-icon { font-size: 2.5rem; display: block; margin-bottom: 8px; }
+
+/* FRIENDS PAGE */
+.friends-search { padding: 12px 16px; position: sticky; top: 0; background: #1a1a2e; z-index: 10; }
+.friends-search input {
+  width: 100%; padding: 12px 16px; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;
+  background: rgba(255,255,255,0.05); color: #fff; font-size: 0.95rem; outline: none;
+}
+.friends-search input:focus { border-color: #ff69b4; }
+.search-results { padding: 0 16px; margin-bottom: 10px; }
+.search-result-item {
+  display: flex; align-items: center; justify-content: space-between; padding: 12px;
+  border-radius: 12px; background: rgba(255,255,255,0.03); margin-bottom: 6px;
+}
+.search-result-item .sr-name { font-weight: 600; }
+.search-result-item .sr-username { font-size: 0.8rem; color: #888; }
+.btn-small {
+  padding: 8px 18px; border: none; border-radius: 10px; font-size: 0.85rem; font-weight: 600;
+  background: linear-gradient(45deg, #ff69b4, #ff1493); color: #fff; cursor: pointer; transition: all 0.2s;
+}
+.btn-small:hover { transform: translateY(-1px); }
+.btn-small:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+.btn-small-outline {
+  padding: 8px 18px; border: 1px solid rgba(255,105,180,0.3); border-radius: 10px; font-size: 0.85rem;
+  background: transparent; color: #ff69b4; cursor: pointer; transition: all 0.2s;
+}
+.btn-small-outline:hover { background: rgba(255,105,180,0.1); }
+.friend-tabs { display: flex; padding: 0 16px; gap: 8px; margin-bottom: 12px; }
+.friend-tab {
+  padding: 8px 18px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1); background: transparent;
+  color: #888; cursor: pointer; font-size: 0.85rem; font-weight: 500; transition: all 0.3s;
+}
+.friend-tab.active { background: #ff69b4; color: #fff; border-color: #ff69b4; }
+.friend-list { padding: 0 16px; }
+.friend-item {
+  display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px;
+  background: rgba(255,255,255,0.03); margin-bottom: 6px; cursor: pointer; transition: all 0.2s;
+}
+.friend-item:hover { background: rgba(255,255,255,0.06); }
+.friend-avatar {
+  width: 44px; height: 44px; border-radius: 50%; background: rgba(255,105,180,0.2);
+  display: flex; align-items: center; justify-content: center; font-size: 1.3rem; flex-shrink: 0;
+}
+.friend-info { flex: 1; }
+.friend-info .fi-name { font-weight: 600; font-size: 0.95rem; }
+.friend-info .fi-status { font-size: 0.8rem; color: #888; }
+.friend-info .fi-status.online { color: #51cf66; }
+.friend-action { flex-shrink: 0; }
+.empty-state { text-align: center; padding: 40px 20px; color: #666; }
+.empty-state .empty-icon { font-size: 3rem; display: block; margin-bottom: 10px; }
+
+/* LOCATION PAGE */
+#locationPage { padding: 0; display: flex; flex-direction: column; }
+#locationPage.active { display: flex; }
+#map { height: 50vh; width: 100%; border-radius: 0; z-index: 1; }
+.map-controls { padding: 16px; }
+.location-toggle {
+  display: flex; align-items: center; justify-content: space-between; padding: 14px 16px;
+  border-radius: 14px; background: rgba(255,255,255,0.03); margin-bottom: 12px;
+}
+.location-toggle .lt-label { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+.toggle-switch {
+  width: 50px; height: 28px; background: #444; border-radius: 14px; position: relative; cursor: pointer; transition: all 0.3s; flex-shrink: 0;
+}
+.toggle-switch.active { background: #ff69b4; }
+.toggle-switch::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
+  background: #fff; transition: all 0.3s;
+}
+.toggle-switch.active::after { left: 25px; }
+.friend-location-card {
+  padding: 14px 16px; border-radius: 14px; background: rgba(255,255,255,0.03); margin-bottom: 8px;
+  display: flex; align-items: center; gap: 12px;
+}
+.friend-location-card .fl-avatar { font-size: 2rem; }
+.friend-location-card .fl-info { flex: 1; }
+.friend-location-card .fl-name { font-weight: 600; }
+.friend-location-card .fl-status { font-size: 0.8rem; color: #888; }
+.friend-location-card .fl-status.online { color: #51cf66; }
+.friend-location-card .fl-distance { font-size: 0.85rem; color: #ff69b4; font-weight: 600; }
+.btn-locate {
+  padding: 8px 16px; border: none; border-radius: 10px; font-size: 0.85rem; font-weight: 600;
+  background: #ff69b4; color: #fff; cursor: pointer;
+}
+
+/* BOTTOM NAV */
+.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: rgba(26,26,46,0.95);
+  backdrop-filter: blur(10px); border-top: 1px solid rgba(255,255,255,0.05); z-index: 200;
+  padding: 6px 0 env(safe-area-inset-bottom, 6px) 0;
+}
+.nav-item {
+  flex: 1; text-align: center; padding: 6px 0; cursor: pointer; color: #666; transition: all 0.3s; border: none; background: none;
+}
+.nav-item .nav-icon { font-size: 1.5rem; display: block; }
+.nav-item .nav-label { font-size: 0.65rem; margin-top: 1px; }
+.nav-item.active { color: #ff69b4; }
+
+/* LEVEL UP OVERLAY */
+#levelUpOverlay {
+  display: none; position: fixed; inset: 0; z-index: 500;
+  background: rgba(0,0,0,0.8); backdrop-filter: blur(5px); align-items: center; justify-content: center;
+}
+#levelUpOverlay.active { display: flex; }
+.levelup-card {
+  text-align: center; padding: 40px 30px; background: linear-gradient(135deg, #1a1a2e, #2d1b3e);
+  border-radius: 24px; border: 2px solid rgba(255,215,0,0.3); max-width: 340px; margin: 0 16px;
+  box-shadow: 0 30px 80px rgba(255,105,180,0.3); animation: levelUpPop 0.5s ease;
+}
+@keyframes levelUpPop { 0% { transform: scale(0.5); opacity: 0; } 70% { transform: scale(1.05); } 100% { transform: scale(1); opacity: 1; } }
+.levelup-card .lu-icon { font-size: 3.5rem; margin-bottom: 8px; }
+.levelup-card .lu-title { font-size: 1.7rem; font-weight: 700; color: #ffd700; margin-bottom: 4px; }
+.levelup-card .lu-sub { color: #e0aaff; font-size: 1rem; margin-bottom: 12px; }
+.levelup-card .lu-badge { font-size: 2.5rem; display: block; margin: 8px 0; }
+.levelup-card .lu-badge-name { color: #ff69b4; font-weight: 600; }
+.levelup-card .lu-xp { color: #aaa; font-size: 0.85rem; margin: 8px 0 16px; }
+.btn-levelup {
+  padding: 12px 36px; border: none; border-radius: 12px; font-size: 0.95rem; font-weight: 600;
+  background: linear-gradient(45deg, #ffd700, #ff69b4); color: #fff; cursor: pointer; transition: all 0.3s;
+}
+.btn-levelup:hover { transform: translateY(-2px); }
+
+/* CONFETTI */
+.confetti-container { position: fixed; inset: 0; pointer-events: none; z-index: 600; overflow: hidden; }
+.confetti-piece { position: absolute; top: -10px; width: 10px; height: 10px; animation: confettiFall linear forwards; }
+@keyframes confettiFall { 0% { transform: translateY(0) rotate(0deg); opacity: 1; } 100% { transform: translateY(110vh) rotate(720deg); opacity: 0; } }
+
+/* TOAST */
+.toast {
+  position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%) translateY(100px);
+  padding: 14px 24px; border-radius: 14px; background: rgba(0,0,0,0.9); backdrop-filter: blur(10px);
+  border: 1px solid rgba(255,105,180,0.2); color: #fff; font-size: 0.9rem; z-index: 3000;
+  transition: all 0.4s ease; opacity: 0; pointer-events: none; white-space: nowrap;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* LOADING */
+.loading { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.2); border-top-color: #fff; border-radius: 50%; animation: spin 0.6s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center; z-index: 5000;
+}
+.loading-overlay.active { display: flex; }
+
+/* MAP */
+.leaflet-container { background: #1a1a2e !important; }
+.leaflet-control-zoom a { background: rgba(26,26,46,0.9) !important; color: #fff !important; border-color: rgba(255,255,255,0.1) !important; }
+.leaflet-control-attribution { display: none !important; }
+.custom-marker {
+  display: flex; align-items: center; justify-content: center; font-size: 2rem;
+  filter: drop-shadow(0 2px 8px rgba(0,0,0,0.5));
+}
+
+@media (max-width: 480px) {
+  .welcome-content h1 { font-size: 2.2rem; }
+  .auth-card { padding: 25px 20px; }
+  .profile-avatar { width: 80px; height: 80px; font-size: 2rem; }
+  .level-number { font-size: 2rem; }
+  .stats-row { gap: 5px; }
+  .stat-box { padding: 8px; }
+  .stat-number { font-size: 1.1rem; }
+  .badges-grid { grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 6px; }
+  .badge-item .badge-icon { font-size: 1.3rem; }
+  .gallery-grid { grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .levelup-card { padding: 25px 15px; }
+  #map { height: 40vh; }
+}
+</style>
+</head>
+<body>
+
+<!-- WELCOME -->
+<div id="welcomeScreen">
+  <div class="hearts-container" id="heartsContainer"></div>
+  <div class="welcome-content">
+    <h1>Hoşgeldin Azra <span class="heart-pulse">💕</span></h1>
+    <div class="names">Asrın ❤️ Azra</div>
+    <div class="subtitle">Senin için özel bir uygulama</div>
+    <button class="btn-start" onclick="goToAuth()">Haydi Başlayalım →</button>
+  </div>
+</div>
+
+<!-- AUTH -->
+<div id="authScreen">
+  <div class="auth-card">
+    <div class="auth-heart">💕</div>
+    <h2>Özel Uygulamam</h2>
+    <div class="auth-couple">Asrın 💕 Azra</div>
+    <div class="server-input">
+      <label>Sunucu Adresi</label>
+      <div style="display:flex;gap:8px;">
+        <input type="text" id="serverUrl" value="http://localhost:5000" placeholder="http://localhost:5000" style="flex:1;">
+        <button type="button" class="btn-small" onclick="detectServerUrl()" style="padding:8px 14px;white-space:nowrap;">Oto Bul</button>
+      </div>
+      <div id="serverIPInfo" style="font-size:0.8rem;color:#e0aaff;margin-top:6px;"></div>
+    </div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchAuthTab('login')" id="loginTab">Giriş Yap</button>
+      <button class="auth-tab" onclick="switchAuthTab('register')" id="registerTab">Kayıt Ol</button>
+    </div>
+    <div id="authError" class="auth-error"></div>
+
+    <form id="loginForm" onsubmit="handleLogin(event)">
+      <div class="form-group">
+        <label>Kullanıcı Adı</label>
+        <input type="text" id="loginUsername" placeholder="Kullanıcı adını gir" required>
+      </div>
+      <div class="form-group">
+        <label>Şifre</label>
+        <input type="password" id="loginPassword" placeholder="Şifreni gir" required>
+      </div>
+      <button type="submit" class="btn-auth">Giriş Yap 💕</button>
+    </form>
+
+    <form id="registerForm" style="display:none;" onsubmit="handleRegister(event)">
+      <div class="form-group">
+        <label>Kullanıcı Adı</label>
+        <input type="text" id="registerUsername" placeholder="Bir kullanıcı adı seç" required>
+      </div>
+      <div class="form-group">
+        <label>İsmin</label>
+        <input type="text" id="registerDisplayName" placeholder="Örn: Azra" required>
+      </div>
+      <div class="form-group">
+        <label>Şifre</label>
+        <input type="password" id="registerPassword" placeholder="Bir şifre belirle" required>
+      </div>
+      <div class="form-group">
+        <label>Şifre Tekrar</label>
+        <input type="password" id="registerPassword2" placeholder="Şifreni tekrar gir" required>
+      </div>
+      <button type="submit" class="btn-auth">Kayıt Ol ❤️</button>
+    </form>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="mainApp">
+
+  <!-- TOP BAR -->
+  <div class="top-bar">
+    <div class="tb-title">Özel Uygulamam <span id="topBarUsername"></span></div>
+    <div class="tb-online" id="topBarStatus">● Bağlanıyor...</div>
+  </div>
+
+  <!-- PAGE: PROFILE -->
+  <div class="page active" id="profilePage">
+    <div class="profile-header">
+      <div class="profile-avatar" id="avatarContainer" onclick="document.getElementById('avatarInput').click()">
+        <span id="avatarPlaceholder">👤</span>
+        <img id="avatarImage" style="display:none;" alt="profil">
+        <div class="avatar-overlay">Fotoğraf Değiştir</div>
+      </div>
+      <input type="file" id="avatarInput" accept="image/*" onchange="changeAvatar(event)">
+      <div class="profile-name" id="displayName">İsim</div>
+      <div class="profile-username" id="usernameDisplay">@kullanici</div>
+    </div>
+
+    <div class="level-section">
+      <div class="level-card">
+        <div class="level-top">
+          <div>
+            <div class="level-number" id="levelNumber">1</div>
+            <div class="level-title">Seviye</div>
+          </div>
+          <div style="font-size:2rem;" id="levelEmoji">💕</div>
+        </div>
+        <div class="level-progress-container">
+          <div class="level-progress-bg">
+            <div class="level-progress-fill" id="progressFill"></div>
+          </div>
+          <div class="level-xp-text">
+            <span id="xpCurrent">0 XP</span>
+            <span id="xpNext">0 XP</span>
+          </div>
+        </div>
+        <div class="stats-row">
+          <div class="stat-box">
+            <div class="stat-number" id="photoCount">0</div>
+            <div class="stat-label">📸 Fotoğraf</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-number" id="totalXP">0</div>
+            <div class="stat-label">⭐ Toplam XP</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-number" id="badgeCount">0</div>
+            <div class="stat-label">🏅 Rozet</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="content-section">
+      <div class="section-title">📸 Fotoğraf Yükle</div>
+      <button class="btn-upload" id="uploadBtn" onclick="document.getElementById('photoInput').click()">+ Yeni Fotoğraf Yükle</button>
+      <input type="file" id="photoInput" accept="image/*" multiple onchange="handlePhotoUpload(event)">
+
+      <div class="section-title">🏅 Rozetlerim</div>
+      <div class="badges-grid" id="badgesGrid"></div>
+
+      <div class="section-title">📷 Fotoğraf Galerim</div>
+      <div class="gallery-grid" id="galleryGrid"></div>
+    </div>
+  </div>
+
+  <!-- PAGE: FRIENDS -->
+  <div class="page" id="friendsPage">
+    <div class="friends-search">
+      <input type="text" id="friendSearch" placeholder="🔍 Kullanıcı ara..." oninput="searchUsers(this.value)">
+    </div>
+    <div id="searchResults" class="search-results"></div>
+
+    <div class="friend-tabs">
+      <button class="friend-tab active" onclick="switchFriendTab('list', this)">👥 Arkadaşlarım</button>
+      <button class="friend-tab" onclick="switchFriendTab('requests', this)">📨 İstekler <span id="requestBadge" style="background:#ff1493;color:#fff;border-radius:10px;padding:1px 6px;font-size:0.7rem;margin-left:4px;">0</span></button>
+      <button class="friend-tab" onclick="switchFriendTab('sent', this)">📤 Gönderilen</button>
+    </div>
+
+    <div class="friend-list" id="friendListContainer">
+      <div class="empty-state">
+        <span class="empty-icon">👥</span>
+        Henüz arkadaşın yok<br><span style="font-size:0.85rem;color:#888;">Kullanıcı ara ve arkadaşlık isteği gönder</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE: LOCATION -->
+  <div class="page" id="locationPage">
+    <div id="map"></div>
+    <div class="map-controls">
+      <div class="location-toggle">
+        <div class="lt-label">
+          <span>📍</span>
+          <span>Konumumu Paylaş</span>
+        </div>
+        <div class="toggle-switch" id="locationToggle" onclick="toggleLocationSharing()"></div>
+      </div>
+      <div id="friendLocationsList"></div>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <div class="bottom-nav">
+    <button class="nav-item active" onclick="switchPage('profilePage', this)">
+      <span class="nav-icon">💕</span>
+      <span class="nav-label">Profil</span>
+    </button>
+    <button class="nav-item" onclick="switchPage('friendsPage', this)">
+      <span class="nav-icon">👥</span>
+      <span class="nav-label">Arkadaşlar</span>
+    </button>
+    <button class="nav-item" onclick="switchPage('locationPage', this)">
+      <span class="nav-icon">📍</span>
+      <span class="nav-label">Konum</span>
+    </button>
+  </div>
+</div>
+
+<!-- LEVEL UP OVERLAY -->
+<div id="levelUpOverlay">
+  <div class="levelup-card">
+    <div class="lu-icon" id="luIcon">🎉</div>
+    <div class="lu-title" id="luTitle">Seviye Atladın!</div>
+    <div class="lu-sub" id="luLevel">Seviye 10</div>
+    <div class="lu-badge" id="luBadge">💎</div>
+    <div class="lu-badge-name" id="luBadgeName">Elmas Rozet</div>
+    <div class="lu-xp" id="luXP">+10 XP kazandın!</div>
+    <button class="btn-levelup" onclick="closeLevelUp()">Harika! 🎉</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+<div class="loading-overlay" id="loadingOverlay"><div class="loading"></div></div>
+
+<script>
+// ===== CONFIG =====
+const BADGES = [
+  { level: 10, icon: '💖', name: 'Pembe Kalp' },
+  { level: 20, icon: '💜', name: 'Mor Kalp' },
+  { level: 30, icon: '💙', name: 'Mavi Kalp' },
+  { level: 40, icon: '💚', name: 'Yeşil Kalp' },
+  { level: 50, icon: '💛', name: 'Altın Kalp' },
+  { level: 60, icon: '🧡', name: 'Turuncu Kalp' },
+  { level: 70, icon: '❤️‍🔥', name: 'Alev Kalp' },
+  { level: 80, icon: '💎', name: 'Elmas Kalp' },
+  { level: 100, icon: '👑', name: 'Kraliçe Tacı' },
+  { level: 200, icon: '🌟', name: 'Süper Yıldız' },
+];
+const LEVEL_EMOJIS = ['💕', '💖', '💗', '💓', '💞', '💝', '❤️', '🧡', '💛', '💚', '💙', '💜', '🤎', '🖤', '❤️‍🔥', '💕'];
+const XP_PER_PHOTO = 10;
+let SERVER_URL = 'http://localhost:5000';
+let currentUser = null;
+let pendingBadges = [];
+let socket = null;
+let locationWatchId = null;
+let currentLat = null;
+let currentLng = null;
+let map = null;
+let myMarker = null;
+let friendMarkers = {};
+let locationInterval = null;
+
+// ===== HEARTS =====
+function createHearts() {
+  const container = document.getElementById('heartsContainer');
+  const symbols = ['♥', '❤', '💕', '💗', '💖', '💓', '💝'];
+  for (let i = 0; i < 50; i++) {
+    const el = document.createElement('div');
+    el.className = 'heart-float';
+    el.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+    el.style.left = Math.random() * 100 + '%';
+    el.style.fontSize = (18 + Math.random() * 30) + 'px';
+    el.style.animationDuration = (10 + Math.random() * 15) + 's';
+    el.style.animationDelay = (Math.random() * 10) + 's';
+    el.style.opacity = 0.2 + Math.random() * 0.5;
+    container.appendChild(el);
+  }
+}
+createHearts();
+
+function detectServerUrl() {
+  const host = window.location.hostname;
+  const port = window.location.port || '80';
+  const protocol = window.location.protocol;
+  let url = protocol + '//' + host;
+  if (port !== '80' && port !== '443') url += ':' + port;
+  document.getElementById('serverUrl').value = url;
+  showToast('Sunucu adresi algilandi: ' + url);
+}
+
+function goToAuth() {
+  document.getElementById('welcomeScreen').classList.add('hidden');
+  setTimeout(() => {
+    document.getElementById('welcomeScreen').style.display = 'none';
+    document.getElementById('authScreen').classList.add('active');
+    document.getElementById('authScreen').style.display = 'flex';
+    fetchServerIP();
+    detectServerUrl();
+  }, 800);
+}
+
+async function fetchServerIP() {
+  try {
+    const info = await api('/api/server-info');
+    const el = document.getElementById('serverIPInfo');
+    if (info.ips && info.ips.length > 0) {
+      el.innerHTML = '📱 Teleden baglan: <b style="color:#ff69b4;">http://' + info.ips[0] + ':' + info.port + '</b>';
+    } else {
+      el.innerHTML = '💻 Yerel: <b style="color:#ff69b4;">http://localhost:' + info.port + '</b>';
+    }
+  } catch(e) {}
+}
+
+// ===== API HELPER =====
+function getServerUrl() {
+  const el = document.getElementById('serverUrl');
+  return el ? el.value.trim().replace(/\/+$/, '') : SERVER_URL;
+}
+
+async function api(path, method = 'GET', body = null) {
+  const url = getServerUrl() + path;
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(url, opts);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Bir hata oluştu');
+  return data;
+}
+
+// ===== AUTH =====
+function switchAuthTab(tab) {
+  document.getElementById('loginTab').classList.toggle('active', tab === 'login');
+  document.getElementById('registerTab').classList.toggle('active', tab === 'register');
+  document.getElementById('loginForm').style.display = tab === 'login' ? 'block' : 'none';
+  document.getElementById('registerForm').style.display = tab === 'register' ? 'block' : 'none';
+  document.getElementById('authError').style.display = 'none';
+}
+
+function showAuthError(msg) {
+  const el = document.getElementById('authError');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const username = document.getElementById('loginUsername').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  try {
+    const data = await api('/api/login', 'POST', { username, password });
+    currentUser = data;
+    currentUser.photos = [];
+    currentUser.badgesArr = [];
+    try { currentUser.badgesArr = JSON.parse(data.badges || '[]'); } catch(e) {}
+    enterApp();
+  } catch(err) {
+    showAuthError(err.message);
+  }
+}
+
+async function handleRegister(e) {
+  e.preventDefault();
+  const username = document.getElementById('registerUsername').value.trim();
+  const displayName = document.getElementById('registerDisplayName').value.trim();
+  const password = document.getElementById('registerPassword').value;
+  const password2 = document.getElementById('registerPassword2').value;
+
+  if (!username || !displayName) { showAuthError('Lütfen tüm alanları doldur.'); return; }
+  if (username.length < 3) { showAuthError('Kullanıcı adı en az 3 karakter.'); return; }
+  if (password.length < 4) { showAuthError('Şifre en az 4 karakter.'); return; }
+  if (password !== password2) { showAuthError('Şifreler eşleşmiyor!'); return; }
+
+  try {
+    const data = await api('/api/register', 'POST', { username, password, display_name: displayName });
+    currentUser = data;
+    currentUser.photos = [];
+    currentUser.badgesArr = [];
+    try { currentUser.badgesArr = JSON.parse(data.badges || '[]'); } catch(e) {}
+    enterApp();
+  } catch(err) {
+    showAuthError(err.message);
+  }
+}
+
+// ===== ENTER APP =====
+function enterApp() {
+  document.getElementById('authScreen').classList.remove('active');
+  document.getElementById('authScreen').style.display = 'none';
+  document.getElementById('mainApp').classList.add('active');
+  document.getElementById('mainApp').style.display = 'flex';
+  document.getElementById('topBarUsername').textContent = '• ' + currentUser.display_name;
+  document.getElementById('topBarStatus').textContent = '● Çevrimiçi';
+
+  // Load local data
+  loadLocalData();
+  renderProfile();
+  connectSocket();
+  loadFriends();
+
+  // Init map
+  setTimeout(initMap, 500);
+}
+
+// ===== LOCAL DATA (photos, xp, level) =====
+function getLocalKey() {
+  return 'ask_app_' + currentUser.username;
+}
+
+function loadLocalData() {
+  const key = getLocalKey();
+  const saved = localStorage.getItem(key);
+  if (saved) {
+    try {
+      const data = JSON.parse(saved);
+      currentUser.photos = data.photos || [];
+      // Use server data for xp/level/badges if available
+      if (currentUser.xp === 0 && data.xp) currentUser.xp = data.xp;
+      if (currentUser.level === 1 && data.level) currentUser.level = data.level;
+      if ((!currentUser.badgesArr || currentUser.badgesArr.length === 0) && data.badgesArr) currentUser.badgesArr = data.badgesArr;
+      if (!currentUser.avatar && data.avatar) currentUser.avatar = data.avatar;
+    } catch(e) {}
+  }
+}
+
+function saveLocalData() {
+  const key = getLocalKey();
+  localStorage.setItem(key, JSON.stringify({
+    photos: currentUser.photos || [],
+    xp: currentUser.xp,
+    level: currentUser.level,
+    badgesArr: currentUser.badgesArr,
+    avatar: currentUser.avatar
+  }));
+}
+
+// ===== PROFILE RENDER =====
+function renderProfile() {
+  const u = currentUser;
+  document.getElementById('displayName').textContent = u.display_name || u.displayName;
+  document.getElementById('usernameDisplay').textContent = '@' + u.username;
+
+  if (u.avatar) {
+    document.getElementById('avatarImage').src = u.avatar;
+    document.getElementById('avatarImage').style.display = 'block';
+    document.getElementById('avatarPlaceholder').style.display = 'none';
+  } else {
+    document.getElementById('avatarImage').style.display = 'none';
+    document.getElementById('avatarPlaceholder').style.display = 'inline';
+  }
+
+  updateLevelDisplay();
+  renderBadges();
+  renderGallery();
+}
+
+function updateLevelDisplay() {
+  const u = currentUser;
+  const level = u.level || 1;
+  const xp = u.xp || 0;
+  const nextLevelXP = getXPForLevel(level);
+  const currentLevelXP = getXPForLevel(level - 1);
+  const progress = nextLevelXP > currentLevelXP ? ((xp - currentLevelXP) / (nextLevelXP - currentLevelXP)) * 100 : 0;
+
+  document.getElementById('levelNumber').textContent = level;
+  document.getElementById('levelEmoji').textContent = LEVEL_EMOJIS[level % LEVEL_EMOJIS.length];
+  document.getElementById('progressFill').style.width = Math.min(progress, 100) + '%';
+  document.getElementById('xpCurrent').textContent = xp + ' XP';
+  document.getElementById('xpNext').textContent = nextLevelXP + ' XP';
+  document.getElementById('totalXP').textContent = xp;
+  document.getElementById('photoCount').textContent = (u.photos || []).length;
+  document.getElementById('badgeCount').textContent = (u.badgesArr || []).length + ' / ' + BADGES.length;
+}
+
+function getXPForLevel(level) {
+  let total = 0;
+  for (let i = 1; i <= level; i++) { total += i * 10; }
+  return total;
+}
+
+// ===== AVATAR =====
+function changeAvatar(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    currentUser.avatar = ev.target.result;
+    saveLocalData();
+    document.getElementById('avatarImage').src = ev.target.result;
+    document.getElementById('avatarImage').style.display = 'block';
+    document.getElementById('avatarPlaceholder').style.display = 'none';
+    showToast('Profil fotoğrafı güncellendi 💕');
+    syncToServer();
+  };
+  reader.readAsDataURL(file);
+}
+
+// ===== PHOTO UPLOAD =====
+async function handlePhotoUpload(e) {
+  const files = e.target.files;
+  if (!files.length) return;
+  const btn = document.getElementById('uploadBtn');
+  btn.disabled = true;
+  btn.textContent = 'Yükleniyor... 📤';
+  let gainedXP = 0;
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    if (!file.type.startsWith('image/')) continue;
+    const src = await readFileAsDataURL(file);
+    currentUser.photos.push({ src, date: new Date().toLocaleDateString('tr-TR'), dateISO: new Date().toISOString() });
+    gainedXP += XP_PER_PHOTO;
+  }
+  addXP(gainedXP);
+  saveLocalData();
+  renderGallery();
+  btn.disabled = false;
+  btn.textContent = '+ Yeni Fotoğraf Yükle';
+  showToast('+' + gainedXP + ' XP kazandın! 📸');
+  e.target.value = '';
+  syncToServer();
+}
+
+function readFileAsDataURL(file) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (e) => resolve(e.target.result);
+    reader.readAsDataURL(file);
+  });
+}
+
+// ===== XP & LEVEL =====
+function addXP(amount) {
+  const u = currentUser;
+  const oldLevel = u.level || 1;
+  u.xp = (u.xp || 0) + amount;
+  let newBadges = [];
+  while (u.xp >= getXPForLevel(u.level || 1)) {
+    u.level = (u.level || 1) + 1;
+    const badge = BADGES.find(b => b.level === u.level);
+    if (badge && !u.badgesArr.includes(badge.name)) {
+      u.badgesArr.push(badge.name);
+      newBadges.push(badge);
+    }
+  }
+  updateLevelDisplay();
+  if (u.level > oldLevel) {
+    showLevelUp(u.level, newBadges.length > 0 ? newBadges : null, amount);
+  }
+}
+
+// ===== BADGES =====
+function renderBadges() {
+  const grid = document.getElementById('badgesGrid');
+  grid.innerHTML = '';
+  const earned = currentUser.badgesArr || [];
+  BADGES.forEach(b => {
+    const isEarned = earned.includes(b.name);
+    const isNew = pendingBadges.includes(b.name);
+    const div = document.createElement('div');
+    div.className = 'badge-item ' + (isEarned ? 'earned' : 'locked');
+    div.innerHTML = '<span class="badge-icon">' + b.icon + '</span><span class="badge-label">S' + b.level + '<br>' + b.name + '</span>';
+    if (isNew) {
+      const tag = document.createElement('div');
+      tag.className = 'badge-new'; tag.textContent = 'YENI';
+      tag.style.display = 'block'; div.appendChild(tag);
+    }
+    grid.appendChild(div);
+  });
+}
+
+// ===== GALLERY =====
+function renderGallery() {
+  const grid = document.getElementById('galleryGrid');
+  grid.innerHTML = '';
+  const photos = currentUser.photos || [];
+  if (photos.length === 0) {
+    grid.innerHTML = '<div class="gallery-empty"><span class="empty-icon">📸</span>Henüz fotoğraf yüklenmemiş<br><span style="font-size:0.85rem;color:#888;">İlk fotoğrafını yükle! 💕</span></div>';
+    return;
+  }
+  [...photos].reverse().forEach((p, idx) => {
+    const div = document.createElement('div');
+    div.className = 'gallery-item';
+    div.innerHTML = '<img src="' + p.src + '" alt="foto ' + (photos.length - idx) + '">';
+    div.onclick = () => showToast('Fotoğraf #' + (photos.length - idx) + ' - ' + p.date);
+    grid.appendChild(div);
+  });
+}
+
+// ===== LEVEL UP =====
+function showLevelUp(newLevel, badges, xpGained) {
+  document.getElementById('luIcon').textContent = '🎉';
+  document.getElementById('luTitle').textContent = 'Seviye Atladın!';
+  document.getElementById('luLevel').textContent = 'Seviye ' + newLevel + ' 👏';
+  document.getElementById('luXP').textContent = '+' + (xpGained || 0) + ' XP kazandın!';
+  if (badges && badges.length > 0) {
+    const b = badges[0];
+    document.getElementById('luBadge').textContent = b.icon;
+    document.getElementById('luBadgeName').textContent = '🏅 ' + b.name + ' rozetini kazandın!';
+    pendingBadges.push(b.name);
+  } else {
+    const emoji = LEVEL_EMOJIS[newLevel % LEVEL_EMOJIS.length];
+    document.getElementById('luBadge').textContent = emoji;
+    document.getElementById('luBadgeName').textContent = 'Harika gidiyorsun! 💪';
+  }
+  document.getElementById('levelUpOverlay').classList.add('active');
+  spawnConfetti();
+  renderBadges();
+  saveLocalData();
+  syncToServer();
+}
+
+function closeLevelUp() {
+  document.getElementById('levelUpOverlay').classList.remove('active');
+  pendingBadges = [];
+  renderBadges();
+}
+
+function spawnConfetti() {
+  const container = document.createElement('div');
+  container.className = 'confetti-container';
+  document.body.appendChild(container);
+  const colors = ['#ff69b4', '#ff1493', '#ffd700', '#e0aaff', '#00d2ff', '#ff6b6b', '#51cf66', '#ffd43b'];
+  for (let i = 0; i < 60; i++) {
+    const piece = document.createElement('div');
+    piece.className = 'confetti-piece';
+    piece.style.left = Math.random() * 100 + '%';
+    piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+    piece.style.width = (5 + Math.random() * 8) + 'px';
+    piece.style.height = (5 + Math.random() * 8) + 'px';
+    piece.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+    piece.style.animationDuration = (2 + Math.random() * 3) + 's';
+    piece.style.animationDelay = Math.random() * 0.5 + 's';
+    container.appendChild(piece);
+  }
+  setTimeout(() => container.remove(), 5000);
+}
+
+// ===== SYNC TO SERVER =====
+async function syncToServer() {
+  if (!currentUser) return;
+  try {
+    await api('/api/sync', 'POST', {
+      username: currentUser.username,
+      xp: currentUser.xp || 0,
+      level: currentUser.level || 1,
+      badges: JSON.stringify(currentUser.badgesArr || []),
+      avatar: currentUser.avatar || null,
+      photos: currentUser.photos || []
+    });
+  } catch(e) {}
+}
+
+// ===== SOCKET.IO =====
+function connectSocket() {
+  if (socket) socket.disconnect();
+  const serverUrl = getServerUrl();
+  socket = io(serverUrl, { transports: ['websocket', 'polling'] });
+  socket.on('connect', () => {
+    socket.emit('user_online', { username: currentUser.username });
+    document.getElementById('topBarStatus').textContent = '● Çevrimiçi';
+  });
+  socket.on('disconnect', () => {
+    document.getElementById('topBarStatus').textContent = '● Bağlantı Koptu';
+  });
+  socket.on('friend_location', (data) => {
+    updateFriendOnMap(data.username, data.display_name || data.username, data.lat, data.lng);
+    showToast('📍 ' + (data.display_name || data.username) + ' konumunu güncelledi');
+  });
+}
+
+// ===== NAVIGATION =====
+function switchPage(pageId, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(pageId).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  if (pageId === 'locationPage' && map) setTimeout(() => map.invalidateSize(), 200);
+  if (pageId === 'friendsPage') loadFriends();
+}
+
+// ===== FRIENDS =====
+let friendSearchTimeout = null;
+
+async function searchUsers(q) {
+  const results = document.getElementById('searchResults');
+  const q2 = q.trim();
+  if (q2.length < 1) { results.innerHTML = ''; return; }
+  clearTimeout(friendSearchTimeout);
+  friendSearchTimeout = setTimeout(async () => {
+    try {
+      const users = await api('/api/users/search?q=' + encodeURIComponent(q2) + '&username=' + encodeURIComponent(currentUser.username));
+      if (users.length === 0) {
+        results.innerHTML = '<div class="empty-state"><span class="empty-icon">🔍</span>Kullanıcı bulunamadı</div>';
+        return;
+      }
+      results.innerHTML = users.map(u => `
+        <div class="search-result-item">
+          <div>
+            <div class="sr-name">${u.display_name}</div>
+            <div class="sr-username">@${u.username}</div>
+          </div>
+          <button class="btn-small" onclick="sendFriendRequest('${u.username}', this)">İstek Gönder</button>
+        </div>
+      `).join('');
+    } catch(e) {}
+  }, 300);
+}
+
+async function sendFriendRequest(username, btn) {
+  btn.disabled = true;
+  btn.textContent = 'Gönderildi';
+  try {
+    await api('/api/friend-request', 'POST', { username: currentUser.username, friend_username: username });
+    showToast('Arkadaşlık isteği gönderildi 💕');
+  } catch(err) {
+    btn.disabled = false;
+    btn.textContent = 'İstek Gönder';
+    showToast(err.message);
+  }
+}
+
+function switchFriendTab(tab, btn) {
+  document.querySelectorAll('.friend-tab').forEach(t => t.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  loadFriends(tab);
+}
+
+async function loadFriends(tab) {
+  const active = tab || document.querySelector('.friend-tab.active')?.textContent.trim().includes('Arkadaşlar') ? 'list' :
+    document.querySelector('.friend-tab.active')?.textContent.trim().includes('İstek') ? 'requests' : 'sent';
+
+  const container = document.getElementById('friendListContainer');
+
+  try {
+    if (active === 'list') {
+      const friends = await api('/api/friends?username=' + encodeURIComponent(currentUser.username));
+      if (friends.length === 0) {
+        container.innerHTML = '<div class="empty-state"><span class="empty-icon">👥</span>Henüz arkadaşın yok<br><span style="font-size:0.85rem;color:#888;">Kullanıcı ara ve arkadaşlık isteği gönder</span></div>';
+        return;
+      }
+      container.innerHTML = friends.map(f => `
+        <div class="friend-item">
+          <div class="friend-avatar">👤</div>
+          <div class="friend-info">
+            <div class="fi-name">${f.display_name}</div>
+            <div class="fi-status ${f.online ? 'online' : ''}">${f.online ? '● Çevrimiçi' : '● Son görülme: ' + (f.last_seen ? new Date(f.last_seen).toLocaleString('tr-TR') : 'bilinmiyor')}</div>
+          </div>
+          <div class="friend-action" onclick="showToast('@${f.username}')">💬</div>
+        </div>
+      `).join('');
+      updateFriendLocationsOnMap(friends);
+    } else if (active === 'requests') {
+      const requests = await api('/api/friend-requests?username=' + encodeURIComponent(currentUser.username));
+      document.getElementById('requestBadge').textContent = requests.length;
+      if (requests.length === 0) {
+        container.innerHTML = '<div class="empty-state"><span class="empty-icon">📨</span>Bekleyen istek yok</div>';
+        return;
+      }
+      container.innerHTML = requests.map(r => `
+        <div class="friend-item">
+          <div class="friend-avatar">👤</div>
+          <div class="friend-info">
+            <div class="fi-name">${r.display_name}</div>
+            <div class="fi-status">@${r.username}</div>
+          </div>
+          <div class="friend-action" style="display:flex;gap:6px;">
+            <button class="btn-small" onclick="respondRequest('${r.username}', 'accept', this)">Kabul</button>
+            <button class="btn-small-outline" onclick="respondRequest('${r.username}', 'reject', this)">Reddet</button>
+          </div>
+        </div>
+      `).join('');
+    } else if (active === 'sent') {
+      const sent = await api('/api/sent-requests?username=' + encodeURIComponent(currentUser.username));
+      if (sent.length === 0) {
+        container.innerHTML = '<div class="empty-state"><span class="empty-icon">📤</span>Bekleyen istek yok</div>';
+        return;
+      }
+      container.innerHTML = sent.map(s => `
+        <div class="friend-item">
+          <div class="friend-avatar">👤</div>
+          <div class="friend-info">
+            <div class="fi-name">${s.display_name}</div>
+            <div class="fi-status">@${s.username} - Bekliyor</div>
+          </div>
+        </div>
+      `).join('');
+    }
+  } catch(e) {
+    container.innerHTML = '<div class="empty-state"><span class="empty-icon">⚠️</span>Arkadaşlar yüklenemedi<br><span style="font-size:0.85rem;color:#888;">Sunucuya bağlı olduğundan emin ol</span></div>';
+  }
+}
+
+async function respondRequest(username, action, btn) {
+  btn.disabled = true;
+  try {
+    await api('/api/friend-request/respond', 'POST', { username: currentUser.username, friend_username: username, action });
+    showToast(action === 'accept' ? 'Arkadaşlık kabul edildi! 💕' : 'İstek reddedildi');
+    loadFriends('requests');
+  } catch(err) {
+    btn.disabled = false;
+    showToast(err.message);
+  }
+}
+
+// ===== LOCATION =====
+function initMap() {
+  if (map) return;
+  map = L.map('map', {
+    center: [39.0, 35.0], zoom: 6, zoomControl: true,
+    attributionControl: false,
+  });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 18,
+  }).addTo(map);
+  setTimeout(() => map.invalidateSize(), 300);
+}
+
+function toggleLocationSharing() {
+  const toggle = document.getElementById('locationToggle');
+  const isActive = toggle.classList.toggle('active');
+  if (isActive) {
+    startLocationSharing();
+  } else {
+    stopLocationSharing();
+  }
+}
+
+function startLocationSharing() {
+  if (navigator.geolocation) {
+    locationWatchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        currentLat = pos.coords.latitude;
+        currentLng = pos.coords.longitude;
+        updateMyLocation(currentLat, currentLng);
+        sendLocationToServer(currentLat, currentLng);
+        map.setView([currentLat, currentLng], map.getZoom() < 10 ? 13 : map.getZoom());
+      },
+      (err) => {
+        showToast('Konum alınamıyor: ' + err.message);
+        toggle.classList.remove('active');
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+    );
+    // Periodically send location
+    locationInterval = setInterval(() => {
+      if (currentLat && currentLng) {
+        sendLocationToServer(currentLat, currentLng);
+      }
+    }, 30000);
+  } else {
+    showToast('Tarayıcın konum servisini desteklemiyor');
+    toggle.classList.remove('active');
+  }
+}
+
+function stopLocationSharing() {
+  if (locationWatchId !== null) {
+    navigator.geolocation.clearWatch(locationWatchId);
+    locationWatchId = null;
+  }
+  if (locationInterval) {
+    clearInterval(locationInterval);
+    locationInterval = null;
+  }
+  if (myMarker && map) { map.removeLayer(myMarker); myMarker = null; }
+}
+
+function updateMyLocation(lat, lng) {
+  if (!map) return;
+  const heartIcon = L.divIcon({
+    className: 'custom-marker',
+    html: '<span style="font-size:2rem;filter:drop-shadow(0 2px 8px rgba(255,105,180,0.8));">💕</span>',
+    iconSize: [40, 40],
+    iconAnchor: [20, 20]
+  });
+  if (myMarker) {
+    myMarker.setLatLng([lat, lng]);
+  } else {
+    myMarker = L.marker([lat, lng], { icon: heartIcon }).addTo(map);
+    myMarker.bindPopup('<b>' + (currentUser.display_name || currentUser.displayName) + '</b><br>📍 Burası ben');
+  }
+}
+
+function sendLocationToServer(lat, lng) {
+  if (socket && socket.connected) {
+    socket.emit('share_location', {
+      username: currentUser.username,
+      display_name: currentUser.display_name || currentUser.displayName,
+      lat, lng
+    });
+  }
+  api('/api/location/update', 'POST', { username: currentUser.username, latitude: lat, longitude: lng }).catch(() => {});
+}
+
+async function updateFriendLocationsOnMap(friends) {
+  const listEl = document.getElementById('friendLocationsList');
+  if (!listEl) return;
+  if (!friends || friends.length === 0) {
+    listEl.innerHTML = '<div class="empty-state" style="padding:20px;"><span class="empty-icon">📍</span>Konum gösterilecek arkadaş yok</div>';
+    return;
+  }
+  listEl.innerHTML = '<div style="margin-bottom:8px;font-size:0.9rem;color:#aaa;">📍 Arkadaşlarının Konumları</div>';
+  for (const f of friends) {
+    try {
+      const data = await api('/api/location/' + f.username + '?username=' + encodeURIComponent(currentUser.username));
+      const online = data.online || f.online;
+      const hasLoc = data.location && data.location.lat && data.location.lng;
+
+      const card = document.createElement('div');
+      card.className = 'friend-location-card';
+      card.id = 'fl-' + f.username;
+      card.innerHTML = `
+        <div class="fl-avatar">👤</div>
+        <div class="fl-info">
+          <div class="fl-name">${f.display_name}</div>
+          <div class="fl-status ${online ? 'online' : ''}">${online ? '● Çevrimiçi' : '● Çevrimdışı'}</div>
+        </div>
+        ${hasLoc ? '<div style="display:flex;align-items:center;gap:8px;"><div class="fl-distance" id="dist-' + f.username + '">📍</div><button class="btn-locate" onclick="focusFriendLocation(\'' + f.username + '\', ' + data.location.lat + ', ' + data.location.lng + ')">Git</button></div>' : '<div style="color:#666;font-size:0.8rem;">Konum yok</div>'}
+      `;
+      listEl.appendChild(card);
+
+      if (hasLoc) {
+        updateFriendOnMap(f.username, f.display_name, data.location.lat, data.location.lng);
+      }
+    } catch(e) {}
+  }
+}
+
+function updateFriendOnMap(username, displayName, lat, lng) {
+  if (!map) return;
+  const icon = L.divIcon({
+    className: 'custom-marker',
+    html: '<span style="font-size:1.8rem;">💗</span>',
+    iconSize: [36, 36],
+    iconAnchor: [18, 18]
+  });
+  if (friendMarkers[username]) {
+    friendMarkers[username].setLatLng([lat, lng]);
+  } else {
+    const marker = L.marker([lat, lng], { icon }).addTo(map);
+    marker.bindPopup('<b>' + displayName + '</b><br>📍 Konumu');
+    friendMarkers[username] = marker;
+  }
+  // Update distance
+  if (currentLat && currentLng) {
+    const dist = getDistance(currentLat, currentLng, lat, lng);
+    const distEl = document.getElementById('dist-' + username);
+    if (distEl) {
+      if (dist < 1) distEl.textContent = Math.round(dist * 1000) + ' m';
+      else distEl.textContent = dist.toFixed(1) + ' km';
+    }
+  }
+}
+
+function focusFriendLocation(username, lat, lng) {
+  if (map) {
+    map.setView([lat, lng], 14);
+    if (friendMarkers[username]) {
+      friendMarkers[username].openPopup();
+    }
+  }
+}
+
+function getDistance(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLon/2) * Math.sin(dLon/2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return R * c;
+}
+
+// ===== TOAST =====
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timeout);
+  t._timeout = setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ===== PWA =====
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
+
+// ===== LOADING =====
+function showLoading() { document.getElementById('loadingOverlay').classList.add('active'); }
+function hideLoading() { document.getElementById('loadingOverlay').classList.remove('active'); }
+</script>
+</body>
+</html>

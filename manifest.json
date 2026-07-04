@@ -1,0 +1,26 @@
+{
+  "name": "Özel Uygulamam - Asrin & Azra",
+  "short_name": "Özel Uygulamam",
+  "description": "Asrin ve Azra icin ozel uygulama",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1a1a2e",
+  "theme_color": "#ff69b4",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+ ],
+  "categories": ["social", "lifestyle"],
+  "lang": "tr-TR",
+  "dir": "ltr"
+}

@@ -1,0 +1,7 @@
+flask>=3.0
+flask-cors
+flask-socketio
+gevent
+python-socketio
+python-engineio
+gunicorn
