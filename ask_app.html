@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body { font-family: 'Segoe UI', Tahoma, sans-serif; overflow-x: hidden; background: #1a1a2e; color: #fff; min-height: 100vh; -webkit-user-select: none; }
@@ -350,6 +351,8 @@ body { font-family: 'Segoe UI', Tahoma, sans-serif; overflow-x: hidden; backgrou
     <h1>Hoşgeldin Azra <span class="heart-pulse">💕</span></h1>
     <div class="names">Asrın ❤️ Azra</div>
     <div class="subtitle">Senin için özel bir uygulama</div>
+    <div id="welcomeQR" style="margin:15px auto;background:#fff;display:inline-block;padding:8px;border-radius:12px;"></div>
+    <div style="font-size:0.8rem;color:#e0aaff;margin-bottom:15px;" id="welcomeURL">Sunucu baslatiliyor...</div>
     <button class="btn-start" onclick="goToAuth()">Haydi Başlayalım →</button>
   </div>
 </div>
@@ -363,10 +366,14 @@ body { font-family: 'Segoe UI', Tahoma, sans-serif; overflow-x: hidden; backgrou
     <div class="server-input">
       <label>Sunucu Adresi</label>
       <div style="display:flex;gap:8px;">
-        <input type="text" id="serverUrl" value="http://localhost:5000" placeholder="http://localhost:5000" style="flex:1;">
+        <input type="text" id="serverUrl" value="http://localhost:5000" placeholder="http://localhost:5000" style="flex:1;" oninput="updateQR()">
         <button type="button" class="btn-small" onclick="detectServerUrl()" style="padding:8px 14px;white-space:nowrap;">Oto Bul</button>
       </div>
       <div id="serverIPInfo" style="font-size:0.8rem;color:#e0aaff;margin-top:6px;"></div>
+      <div style="text-align:center;margin-top:12px;display:none;" id="qrSection">
+        <div style="font-size:0.8rem;color:#aaa;margin-bottom:6px;">📱 Telefonla OKUT ve baglan</div>
+        <div id="qrcode" style="display:inline-block;background:#fff;padding:8px;border-radius:12px;"></div>
+      </div>
     </div>
     <div class="auth-tabs">
       <button class="auth-tab active" onclick="switchAuthTab('login')" id="loginTab">Giriş Yap</button>
@@ -549,6 +556,21 @@ body { font-family: 'Segoe UI', Tahoma, sans-serif; overflow-x: hidden; backgrou
 <div class="loading-overlay" id="loadingOverlay"><div class="loading"></div></div>
 
 <script>
+let qrCodeInstance = null;
+
+function updateQR() {
+  const url = document.getElementById('serverUrl').value.trim();
+  const section = document.getElementById('qrSection');
+  const container = document.getElementById('qrcode');
+  if (url && url.startsWith('http')) {
+    section.style.display = 'block';
+    container.innerHTML = '';
+    qrCodeInstance = new QRCode(container, { text: url, width: 140, height: 140, colorDark: '#1a1a2e', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.H });
+  } else {
+    section.style.display = 'none';
+  }
+}
+
 // ===== CONFIG =====
 const BADGES = [
   { level: 10, icon: '💖', name: 'Pembe Kalp' },
@@ -604,6 +626,15 @@ function detectServerUrl() {
   showToast('Sunucu adresi algilandi: ' + url);
 }
 
+function showWelcomeQR(url) {
+  const el = document.getElementById('welcomeQR');
+  const urlEl = document.getElementById('welcomeURL');
+  if (!el || !url) return;
+  el.innerHTML = '';
+  new QRCode(el, { text: url, width: 180, height: 180, colorDark: '#1a1a2e', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.H });
+  urlEl.innerHTML = '📱 Telefonla OKUT: <b>' + url + '</b>';
+}
+
 function goToAuth() {
   document.getElementById('welcomeScreen').classList.add('hidden');
   setTimeout(() => {
@@ -611,19 +642,39 @@ function goToAuth() {
     document.getElementById('authScreen').classList.add('active');
     document.getElementById('authScreen').style.display = 'flex';
     fetchServerIP();
-    detectServerUrl();
   }, 800);
 }
+
+// Auto-detect server on load
+setTimeout(async () => {
+  try {
+    const info = await api('/api/server-info');
+    if (info.ips && info.ips.length > 0) {
+      const url = 'http://' + info.ips[0] + ':' + info.port;
+      showWelcomeQR(url);
+    } else {
+      const url = 'http://localhost:' + info.port;
+      showWelcomeQR(url);
+    }
+  } catch(e) {
+    document.getElementById('welcomeURL').textContent = 'Sunucuya baglaniliyor...';
+  }
+}, 1000);
 
 async function fetchServerIP() {
   try {
     const info = await api('/api/server-info');
     const el = document.getElementById('serverIPInfo');
     if (info.ips && info.ips.length > 0) {
-      el.innerHTML = '📱 Teleden baglan: <b style="color:#ff69b4;">http://' + info.ips[0] + ':' + info.port + '</b>';
+      const url = 'http://' + info.ips[0] + ':' + info.port;
+      el.innerHTML = '📱 Telefon: <b style="color:#ff69b4;">' + url + '</b>';
+      document.getElementById('serverUrl').value = url;
     } else {
-      el.innerHTML = '💻 Yerel: <b style="color:#ff69b4;">http://localhost:' + info.port + '</b>';
+      const url = 'http://localhost:' + info.port;
+      el.innerHTML = '💻 Yerel: <b style="color:#ff69b4;">' + url + '</b>';
+      document.getElementById('serverUrl').value = url;
     }
+    updateQR();
   } catch(e) {}
 }
 
